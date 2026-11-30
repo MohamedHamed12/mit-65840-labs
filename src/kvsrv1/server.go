@@ -59,7 +59,7 @@ func (kv *KVServer) Put(args *rpc.PutArgs, reply *rpc.PutReply) {
 	kv.mu.Lock()
 	defer kv.mu.Unlock()
 
-	entry, ok := kv.data[args.Key]
+	current, ok := kv.data[args.Key]
 	if !ok {
 		if args.Version != 0 {
 			reply.Err = rpc.ErrNoKey
@@ -71,12 +71,12 @@ func (kv *KVServer) Put(args *rpc.PutArgs, reply *rpc.PutReply) {
 		return
 	}
 
-	if entry.version != args.Version {
+	if current.version != args.Version {
 		reply.Err = rpc.ErrVersion
 		return
 	}
 
-	kv.data[args.Key] = entry{value: args.Value, version: entry.version + 1}
+	kv.data[args.Key] = entry{value: args.Value, version: current.version + 1}
 	reply.Err = rpc.OK
 }
 

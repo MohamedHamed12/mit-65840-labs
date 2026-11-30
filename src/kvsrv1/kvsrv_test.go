@@ -45,7 +45,6 @@ func TestReliablePut(t *testing.T) {
 	}
 }
 
-
 // Two clients using the same version must not both succeed.
 func TestConcurrentSameVersionPut(t *testing.T) {
 	ts := MakeTestKV(t, true)
@@ -78,7 +77,7 @@ func TestConcurrentSameVersionPut(t *testing.T) {
 
 	var winner string
 	successes := 0
-	for range clients {
+	for i := 0; i < len(clients); i++ {
 		result := <-results
 		switch result.err {
 		case rpc.OK:

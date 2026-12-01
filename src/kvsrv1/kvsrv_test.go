@@ -45,6 +45,63 @@ func TestReliablePut(t *testing.T) {
 	}
 }
 
+// Two clients using the same version must not both succeed.
+func TestConcurrentSameVersionPut(t *testing.T) {
+	ts := MakeTestKV(t, true)
+	defer ts.Cleanup()
+
+	ts.Begin("Two clients putting with the same version")
+
+	ck := ts.MakeClerk()
+	if err := ck.Put("k", "initial", 0); err != rpc.OK {
+		t.Fatalf("initial Put err %v", err)
+	}
+
+	clients := []kvtest.IKVClerk{ts.MakeClerk(), ts.MakeClerk()}
+	values := []string{"A", "B"}
+	start := make(chan struct{})
+	type putResult struct {
+		value string
+		err   rpc.Err
+	}
+	results := make(chan putResult, len(clients))
+
+	for i, client := range clients {
+		go func(client kvtest.IKVClerk, value string) {
+			<-start
+			results <- putResult{value: value, err: client.Put("k", value, 1)}
+		}(client, values[i])
+	}
+
+	close(start)
+
+	var winner string
+	successes := 0
+	for i := 0; i < len(clients); i++ {
+		result := <-results
+		switch result.err {
+		case rpc.OK:
+			successes++
+			winner = result.value
+		case rpc.ErrVersion:
+		default:
+			t.Fatalf("unexpected Put error %v", result.err)
+		}
+	}
+
+	if successes != 1 {
+		t.Fatalf("expected exactly one successful Put, got %d", successes)
+	}
+
+	value, version, err := ck.Get("k")
+	if err != rpc.OK {
+		t.Fatalf("Get err %v", err)
+	}
+	if value != winner || version != 2 {
+		t.Fatalf("Get returned (%q, %d), expected (%q, 2)", value, version, winner)
+	}
+}
+
 // Many clients putting on same key.
 func TestPutConcurrentReliable(t *testing.T) {
 	const (

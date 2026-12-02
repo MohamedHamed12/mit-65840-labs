@@ -38,8 +38,14 @@ func (lk *Lock) Acquire() {
 			version = 0
 		}
 		if err == rpc.ErrNoKey || (err == rpc.OK && value == "") {
-			if lk.ck.Put(lk.lockname, lk.owner, version) == rpc.OK {
+			switch lk.ck.Put(lk.lockname, lk.owner, version) {
+			case rpc.OK:
 				return
+			case rpc.ErrMaybe:
+				value, _, err := lk.ck.Get(lk.lockname)
+				if err == rpc.OK && value == lk.owner {
+					return
+				}
 			}
 		}
 		time.Sleep(10 * time.Millisecond)
